@@ -23,7 +23,7 @@ using ImageStream
 
 ims = imstream("video.mp4")       # A video,
 ims = imstream("input.000.png")   # numbered images, starting with this one,
-ims = imstream("images/*.jpg")    # all the files that match,
+ims = imstream("images/*.jpg")    # all the images that match,
 ims = imstream("images")          # or all the images in a directory
 
 length(ims)                       # The number of frames

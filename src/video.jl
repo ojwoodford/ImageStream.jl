@@ -23,28 +23,44 @@ const YUV_TO_RGB = Dict{String,Vector{Cint}}(
 )
 
 function VideoFile(path::AbstractString)
-    # Leave URLs for FFmpeg to check
-    isfile(path) || contains(path, "://") || throw(ArgumentError("no such file: $path"))
-    times, keyframes, range, matrix, rotation = probe(path)
+    if isfile(path)
+        path = abspath(path) # FFmpeg would take a relative path with a colon in it to be a URL
+    elseif !contains(path, "://")
+        throw(ArgumentError("no such file: $path"))
+    end
+    info = probe(path)
     # By default, VideoIO 1.10 treats a video that's marked as having a limited range of levels, as most are, as having
     # the full range, which makes black dark grey. It also ignores the matrix that the video is marked as having. So
     # tell it both, interpreted as FFmpeg does.
-    colors = (; src_range=Int(range == "pc"), inv_table=get(YUV_TO_RGB, matrix, YUV_TO_RGB["smpte170m"]))
-    reader = VideoIO.openvideo(path; sws_color_options=colors)
-    numframes = isempty(times) ? VideoIO.counttotalframes(reader) : length(times)
-    return VideoFile(reader, numframes, times, keyframes, rotation, 1)
+    colors = (; src_range=Int(info.range == "pc"), inv_table=get(YUV_TO_RGB, info.matrix, YUV_TO_RGB["smpte170m"]))
+    reader = openreader(path, info.number; sws_color_options=colors)
+    numframes = isempty(info.times) ? VideoIO.counttotalframes(reader) : length(info.times)
+    return VideoFile(reader, numframes, info.times, info.keyframes, info.rotation, 1)
 end
 
-# The presentation time of every frame, which are keyframes, the names of the video's range of levels and colour matrix,
-# and its rotation. This is read from the container, without decoding.
+# VideoIO 1.10 can't read a video that needs its own transform for greyscale
+openreader(path, number=1; kwargs...) = VideoIO.openvideo(path, number; allow_vio_gray_transform=false, kwargs...)
+
+# Read information about the video from the container, without decoding it
 function probe(path)
-    command = `$(FFMPEG_jll.ffprobe()) -v error -select_streams v:0
-               -show_entries packet=pts_time,flags:stream=color_range,color_space:stream_side_data=rotation -of csv -i $path`
-    lines = readlines(ignorestatus(command)) # If it fails, FFmpeg prints why, and there's no stream below
-    stream = findfirst(startswith("stream,"), lines)
-    isnothing(stream) && throw(ArgumentError("FFmpeg found no video in $path"))
-    _, range, matrix, sidedata... = split(lines[stream], ',')
-    return parseframeindex(filter!(startswith("packet,"), lines))..., range, matrix, parserotation(sidedata)
+    command = `$(FFMPEG_jll.ffprobe()) -v error -select_streams v -show_entries
+               packet=stream_index,pts_time,flags:stream=index,color_range,color_space:stream_disposition=attached_pic:stream_side_data=rotation
+               -of csv -i $path`
+    info = parseprobe(readlines(ignorestatus(command))) # If it fails, FFmpeg prints why, and there's no video
+    isnothing(info) && throw(ArgumentError("FFmpeg found no video in $path"))
+    return info
+end
+
+# There's a line for each packet of each video stream, then stream,index,range,matrix,attached for each stream, followed
+# by its rotation if it has one. Return the number of the first video, its marked range of levels, colour matrix and
+# rotation, the presentation time of each frame, and which are keyframes. Return nothing if there's no video.
+function parseprobe(lines)
+    streams = [split(line, ',') for line in lines if startswith(line, "stream,")]
+    number = findfirst(stream -> stream[5] != "1", streams) # Cover art is a video stream with an attached picture
+    isnothing(number) && return nothing
+    _, index, range, matrix, _, sidedata... = streams[number]
+    times, keyframes = parseframeindex(filter(startswith("packet,$index,"), lines))
+    return (; number, range, matrix, rotation=parserotation(sidedata), times, keyframes)
 end
 
 # The rotation is only there if the video has one. It can be negative, and any number of degrees, but only quarter turns
@@ -64,18 +80,24 @@ function rotate(frame, degrees)
     return frame
 end
 
-# Each line is packet,time,flags with flags such as K__ (keyframe) or _D_ (discarded: decoded, but not a frame of the
+# Each line is packet,index,time,flags with flags such as K__ (keyframe) or _D_ (discarded: decoded, but not a frame of the
 # video). There can be more fields.
 function parseframeindex(packets)
     frames = Tuple{Float64,Bool}[]
+    latest = -Inf
     for packet in packets
-        _, time, flags = split(packet, ',')
+        _, _, time, flags = split(packet, ',')
         'D' in flags && continue
         seconds = tryparse(Float64, time)
         isnothing(seconds) && return Float64[], Int[] # Some containers don't store times
-        push!(frames, (seconds, 'K' in flags))
+        keyframe = 'K' in flags
+        # Packets are in decoding order, in which a keyframe is shown after all the frames before it. If it isn't, then
+        # the clock went back, as it can where clips are joined. Times don't give the order of frames then.
+        keyframe && seconds < latest && return Float64[], Int[]
+        latest = max(latest, seconds)
+        push!(frames, (seconds, keyframe))
     end
-    sort!(frames) # Packets are in decoding order
+    sort!(frames)
     times = first.(frames)
     # Times that aren't distinct don't identify frames
     any(<=(2 * TIME_TOLERANCE), diff(times)) && return Float64[], Int[]

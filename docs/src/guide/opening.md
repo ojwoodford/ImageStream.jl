@@ -6,7 +6,7 @@
 |:-----|:-------|
 | `"video.mp4"` | The frames of the video. |
 | `"input.000.png"` | Numbered images, from this one until a number is missing. |
-| `"images/*.jpg"` | All the files whose names match. |
+| `"images/*.jpg"` | All the images whose names match. |
 | `"images"` | All the images in the directory. |
 | `["a.png", "b.png"]` | These images, in this order. |
 
@@ -34,6 +34,9 @@ that `im2.png` comes before `im10.png`.
 imstream("input.01*.png")
 ```
 
+Files that aren't images are left out, so `"images/*"` is the same as `"images"`. A `gif` counts as an image here, and in
+a list, and only its first frame is used. Given by itself, `imstream("animation.gif")` opens it as a video.
+
 Unlike a numbered sequence, there can be gaps in the numbers.
 
 ## Pixel types
@@ -42,7 +45,7 @@ The frames of a stream all have the same type of pixels, which by default is tha
 usually `RGB{N0f8}`. Use the keyword `pixeltype` to convert them to another type:
 
 ```@example opening
-using ColorTypes, FixedPointNumbers
+using Colors, FixedPointNumbers
 ims = imstream("video.mp4"; pixeltype=Gray{Float32})
 typeof(ims[1])
 ```

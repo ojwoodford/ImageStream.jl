@@ -5,8 +5,9 @@ A video or image sequence, as a read-only vector of frames with pixels of type `
 [`imstream`](@ref).
 
 Frames are loaded when they're indexed, so `ims[k]`, `length(ims)`, `for frame in ims`, `view(ims, 10:20)`,
-`eachindex(ims)` and other functions of vectors work without loading the whole stream. The most recently used frames
-are cached. A frame returned by a stream may also be in its cache, so `copy` a frame before modifying it.
+`eachindex(ims)` and other functions of vectors work without loading the whole stream. `size(ims)` is the number of
+frames. For the height and width, use `size(ims[1])`, which is quick as the first frame is loaded when the stream is
+opened. The images of a sequence can differ in size. The most recently used frames are cached. A frame returned by a stream may also be in its cache, so `copy` a frame before modifying it.
 
 A stream also has a position, for reading the frames in turn:
 
@@ -17,7 +18,7 @@ A stream also has a position, for reading the frames in turn:
 
 Indexing and iteration neither use nor change the position.
 
-`close(ims)` closes the file. After this, `isopen(ims)` is `false` and frames can't be read. A stream can be used
+`close(ims)` closes the file and frees the cache. After this, `isopen(ims)` is `false` and frames can't be read. A stream can be used
 from several threads, but only one at a time loads a frame.
 """
 mutable struct ImStream{P,S} <: AbstractVector{Matrix{P}}
@@ -54,7 +55,7 @@ Open a video or a sequence of images as an [`ImStream`](@ref), a vector of frame
 - **The first of a sequence of numbered images**, such as `"input.000.png"`. The number is the last run of digits in
   the file name, and may be padded with zeros. The sequence starts at the image given, and ends before the first
   number that's missing.
-- **A file name with wildcards**, such as `"images/*.jpg"`, for all the files that match.
+- **A file name with wildcards**, such as `"images/*.jpg"`, for all the images that match.
 - **A directory**, for all the images in it.
 
 A vector of `paths` to images gives those images, in that order. Files found with a wildcard or in a directory are
@@ -65,8 +66,9 @@ With a function `f` as the first argument, call `f` on the stream, close the str
 # Keywords
 
 - `cachelength`: how many of the most recently used frames to keep in memory.
-- `pixeltype`: the colour type to convert pixels to, such as `Gray{N0f8}`. By default, it's the type of the first
-  frame's pixels. If a later image has another type, reading it is an error unless `pixeltype` is given.
+- `pixeltype`: the colour type to convert pixels to, such as `Gray{N0f8}`. For these types, use
+  `using Colors, FixedPointNumbers`. By default, it's the type of the first frame's pixels. If a later image has another
+  type, reading it is an error unless `pixeltype` is given.
 - `framerate`: frames per second, returned by [`framerate`](@ref). By default, it's the video's own rate, or 30 for
   images. If you set it, [`frametime`](@ref) uses it instead of the times in the video.
 
@@ -116,6 +118,7 @@ end
 function openstream(source, name, cachelength, pixeltype, framerate)
     try
         rate = Float64(@something framerate defaultframerate(source))
+        0 < rate < Inf || throw(ArgumentError("framerate must be positive and finite, but is $rate"))
         times = isnothing(framerate) ? frametimes(source) : Float64[]
         return ImStream(source, String(name), rate, times, cachelength, pixeltype)
     catch
@@ -180,6 +183,7 @@ Base.isopen(ims::ImStream) = ims.open
 function Base.close(ims::ImStream)
     @lock ims.lock begin
         ims.open = false
+        empty!(ims.cache)
         close(ims.source)
     end
     return nothing
@@ -192,12 +196,16 @@ Base.seekstart(ims::ImStream) = seek(ims, 1)
 function Base.seek(ims::ImStream, k::Integer)
     # The position after the last frame is valid: it's where reading them all ends
     1 <= k <= length(ims) + 1 || throw(BoundsError(ims, k))
-    @lock ims.lock ims.next = k
+    @lock ims.lock begin
+        checkopen(ims)
+        ims.next = k
+    end
     return ims
 end
 
 function Base.read(ims::ImStream)
     @lock ims.lock begin
+        checkopen(ims)
         eof(ims) && throw(EOFError())
         frame = ims[ims.next]
         ims.next += 1

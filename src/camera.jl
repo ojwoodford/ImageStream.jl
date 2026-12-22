@@ -23,7 +23,8 @@ end
 Open a camera as a [`CameraStream`](@ref), an iterator over its live frames.
 
 `device` is the name of the camera, as listed by `VideoIO.get_camera_devices`. By default, it's the first camera.
-`pixeltype` is the colour type to convert pixels to, such as `Gray{N0f8}`. With a function `f` as the first argument,
+`pixeltype` is the colour type to convert pixels to, such as `Gray{N0f8}`. For these types, use
+`using Colors, FixedPointNumbers`. With a function `f` as the first argument,
 call `f` on the stream, close the stream and return the result.
 
 The resolution and frame rate are set through `VideoIO.DEFAULT_CAMERA_OPTIONS`, before opening the camera.
