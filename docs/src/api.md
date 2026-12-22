@@ -28,4 +28,5 @@ CameraStream
 
 ```@docs
 framerate
+frametime
 ```

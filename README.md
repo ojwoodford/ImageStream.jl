@@ -13,7 +13,7 @@ One interface to streams of images in Julia, whether they come from a video file
 
 ```julia
 using Pkg
-Pkg.add(url="https://github.com/ojwoodford/ImageStream.jl")
+Pkg.add("ImageStream")
 ```
 
 ## Example

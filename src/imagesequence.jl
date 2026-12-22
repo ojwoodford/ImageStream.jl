@@ -53,11 +53,16 @@ end
 
 Base.length(images::ImageSequence) = length(images.paths)
 Base.close(::ImageSequence) = nothing
+frametimes(::ImageSequence) = Float64[]
+
+# Some formats, such as pbm, load as numbers
+tocolors(image::AbstractArray{<:Colorant}) = image
+tocolors(image::AbstractArray) = Gray.(image)
 
 function readframe!(images::ImageSequence, k::Int)
     path = images.paths[k]
     # ImageIO can't load these, but FFmpeg can
-    fileextension(path) in ("bmp", "gif") || return FileIO.load(path)
+    fileextension(path) in ("bmp", "gif") || return tocolors(FileIO.load(path))
     reader = VideoIO.openvideo(path)
     try
         return read(reader)

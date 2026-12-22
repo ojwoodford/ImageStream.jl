@@ -30,11 +30,9 @@ imstream("input.000.png")
 
 ## Installation
 
-ImageStream.jl isn't in Julia's General registry yet, so install it from its repository:
-
 ```julia
 using Pkg
-Pkg.add(url="https://github.com/ojwoodford/ImageStream.jl")
+Pkg.add("ImageStream")
 ```
 
 Videos are read with [VideoIO.jl](https://github.com/JuliaIO/VideoIO.jl), which uses FFmpeg, and images with

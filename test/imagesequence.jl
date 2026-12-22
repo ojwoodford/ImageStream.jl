@@ -69,6 +69,16 @@
         @test framenumber(only(imstream([gif]))) == 1
     end
 
+    @testset "Black and white images" begin
+        path = joinpath(DIR, "binary", "1.pbm")
+        mkpath(dirname(path))
+        pixels = [isodd(x * y) for y in 1:HEIGHT, x in 1:WIDTH]
+        save(path, pixels)
+        frame = only(imstream(path))
+        @test frame isa Matrix{<:Gray}
+        @test frame == Gray.(pixels) || frame == Gray.(.!pixels)
+    end
+
     @testset "Pixel types" begin
         dir = joinpath(DIR, "types")
         writeimages([joinpath(dir, "1.png")]; pixeltype=Gray{N0f16})

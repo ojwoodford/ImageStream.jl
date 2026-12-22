@@ -72,6 +72,8 @@
     @testset "Keywords" begin
         @test framerate(imstream(images)) === 30.0
         @test framerate(imstream(images; framerate=12)) === 12.0
+        @test frametime(imstream(images; framerate=12), 7) === 0.5
+        @test_throws BoundsError frametime(imstream(images), 13)
         @test imstream(framerate, video; framerate=12) === 12.0
         for path in (images, video)
             @test imstream(eltype, path; pixeltype=Gray{Float32}) == Matrix{Gray{Float32}}

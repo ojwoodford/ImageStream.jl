@@ -8,6 +8,7 @@ This package follows the `imstream` class that I wrote for MATLAB. It opens the 
 | `ims(k)`, `read(ims, k)` | `ims[k]` |
 | `ims.num_frames`, `numel(ims)` | `length(ims)` |
 | `ims.FrameRate` | `framerate(ims)` |
+| `(k - 1) / ims.FrameRate` | `frametime(ims, k)` |
 | `readFrame(ims)`, `getnext(ims)` | `read(ims)` |
 | `hasFrame(ims)` | `!eof(ims)` |
 | `seek(ims, k); getframe(ims)` | `seek(ims, k); read(ims)` |

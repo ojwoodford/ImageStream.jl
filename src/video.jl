@@ -5,6 +5,7 @@ mutable struct VideoFile{R<:VideoIO.VideoReader}
     const numframes::Int
     const times::Vector{Float64} # Presentation time of each frame, in seconds. Empty if unknown.
     const keyframes::Vector{Int} # Numbers of the frames at which decoding can start. Empty if unknown.
+    const rotation::Int          # Anticlockwise rotation to apply to frames, in degrees: 0, 90, 180 or 270
     next::Int                    # The frame that the reader will decode next, or 0 if unknown
 end
 
@@ -24,26 +25,43 @@ const YUV_TO_RGB = Dict{String,Vector{Cint}}(
 function VideoFile(path::AbstractString)
     # Leave URLs for FFmpeg to check
     isfile(path) || contains(path, "://") || throw(ArgumentError("no such file: $path"))
-    times, keyframes, range, matrix = probe(path)
+    times, keyframes, range, matrix, rotation = probe(path)
     # By default, VideoIO 1.10 treats a video that's marked as having a limited range of levels, as most are, as having
     # the full range, which makes black dark grey. It also ignores the matrix that the video is marked as having. So
     # tell it both, interpreted as FFmpeg does.
     colors = (; src_range=Int(range == "pc"), inv_table=get(YUV_TO_RGB, matrix, YUV_TO_RGB["smpte170m"]))
     reader = VideoIO.openvideo(path; sws_color_options=colors)
     numframes = isempty(times) ? VideoIO.counttotalframes(reader) : length(times)
-    return VideoFile(reader, numframes, times, keyframes, 1)
+    return VideoFile(reader, numframes, times, keyframes, rotation, 1)
 end
 
-# The presentation time of every frame, which are keyframes, and the names of the video's range of levels and colour
-# matrix. This is read from the container, without decoding.
+# The presentation time of every frame, which are keyframes, the names of the video's range of levels and colour matrix,
+# and its rotation. This is read from the container, without decoding.
 function probe(path)
     command = `$(FFMPEG_jll.ffprobe()) -v error -select_streams v:0
-               -show_entries packet=pts_time,flags:stream=color_range,color_space -of csv -i $path`
+               -show_entries packet=pts_time,flags:stream=color_range,color_space:stream_side_data=rotation -of csv -i $path`
     lines = readlines(ignorestatus(command)) # If it fails, FFmpeg prints why, and there's no stream below
     stream = findfirst(startswith("stream,"), lines)
     isnothing(stream) && throw(ArgumentError("FFmpeg found no video in $path"))
-    _, range, matrix = split(lines[stream], ',')
-    return parseframeindex(filter!(startswith("packet,"), lines))..., range, matrix
+    _, range, matrix, sidedata... = split(lines[stream], ',')
+    return parseframeindex(filter!(startswith("packet,"), lines))..., range, matrix, parserotation(sidedata)
+end
+
+# The rotation is only there if the video has one. It can be negative, and any number of degrees, but only quarter turns
+# are supported.
+function parserotation(fields)
+    for field in fields
+        degrees = tryparse(Float64, field)
+        isnothing(degrees) || return mod(90 * round(Int, degrees / 90), 360)
+    end
+    return 0
+end
+
+function rotate(frame, degrees)
+    degrees == 90 && return rotl90(frame)
+    degrees == 180 && return rot180(frame)
+    degrees == 270 && return rotr90(frame)
+    return frame
 end
 
 # Each line is packet,time,flags with flags such as K__ (keyframe) or _D_ (discarded: decoded, but not a frame of the
@@ -66,6 +84,7 @@ end
 
 Base.length(video::VideoFile) = video.numframes
 Base.close(video::VideoFile) = close(video.reader)
+frametimes(video::VideoFile) = video.times
 
 function readframe!(video::VideoFile, k::Int)
     next = video.next
@@ -81,7 +100,7 @@ function readframe!(video::VideoFile, k::Int)
         seekandread!(video, k)
     end
     video.next = k + 1
-    return frame
+    return rotate(frame, video.rotation)
 end
 
 # Whether decoding on from the next frame is the quickest way to frame k, i.e. there's no later keyframe to start from

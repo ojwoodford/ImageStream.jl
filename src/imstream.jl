@@ -24,6 +24,7 @@ mutable struct ImStream{P,S} <: AbstractVector{Matrix{P}}
     const source::S
     const name::String
     const framerate::Float64
+    const times::Vector{Float64} # The time of each frame in seconds, or empty if they're evenly spaced
     const cache::FrameCache{Matrix{P}}
     const convertpixels::Bool # Whether to convert frames with other types of pixels to P
     const lock::ReentrantLock
@@ -31,10 +32,10 @@ mutable struct ImStream{P,S} <: AbstractVector{Matrix{P}}
     open::Bool
 end
 
-function ImStream(source::S, name, framerate, cachelength, pixeltype) where {S}
+function ImStream(source::S, name, framerate, times, cachelength, pixeltype) where {S}
     first = readframe!(source, 1)
     P = isnothing(pixeltype) ? eltype(first) : pixeltype
-    ims = ImStream{P,S}(source, name, framerate, FrameCache{Matrix{P}}(cachelength), !isnothing(pixeltype),
+    ims = ImStream{P,S}(source, name, framerate, times, FrameCache{Matrix{P}}(cachelength), !isnothing(pixeltype),
                         ReentrantLock(), 1, true)
     getframe!(() -> topixels(P, first), ims.cache, 1)
     return ims
@@ -67,7 +68,7 @@ With a function `f` as the first argument, call `f` on the stream, close the str
 - `pixeltype`: the colour type to convert pixels to, such as `Gray{N0f8}`. By default, it's the type of the first
   frame's pixels. If a later image has another type, reading it is an error unless `pixeltype` is given.
 - `framerate`: frames per second, returned by [`framerate`](@ref). By default, it's the video's own rate, or 30 for
-  images.
+  images. If you set it, [`frametime`](@ref) uses it instead of the times in the video.
 
 # Examples
 
@@ -114,8 +115,9 @@ end
 
 function openstream(source, name, cachelength, pixeltype, framerate)
     try
-        rate = @something framerate defaultframerate(source)
-        return ImStream(source, String(name), Float64(rate), cachelength, pixeltype)
+        rate = Float64(@something framerate defaultframerate(source))
+        times = isnothing(framerate) ? frametimes(source) : Float64[]
+        return ImStream(source, String(name), rate, times, cachelength, pixeltype)
     catch
         close(source)
         rethrow()
@@ -133,6 +135,20 @@ The number of frames per second of an [`ImStream`](@ref) or [`CameraStream`](@re
 For a video, this is the nominal rate that the file gives. The frames of some videos aren't evenly spaced.
 """
 framerate(ims::ImStream) = ims.framerate
+
+"""
+    frametime(ims, k)
+
+The time of frame `k` of an [`ImStream`](@ref), in seconds after the first frame, without loading the frame.
+
+For a video, this is the time in the file, which is right even if frames aren't evenly spaced. For images, or if the
+stream was opened with the keyword `framerate`, or if the video doesn't store usable times, it's
+`(k - 1) / framerate(ims)`.
+"""
+function frametime(ims::ImStream, k::Integer)
+    checkbounds(ims, k)
+    return isempty(ims.times) ? (k - 1) / ims.framerate : ims.times[k] - ims.times[1]
+end
 
 Base.size(ims::ImStream) = (length(ims.source),)
 Base.IndexStyle(::Type{<:ImStream}) = IndexLinear()

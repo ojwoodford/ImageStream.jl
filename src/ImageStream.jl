@@ -6,13 +6,13 @@ ImageStream.jl reads video files, sequences of image files and live cameras thro
 """
 module ImageStream
 
-using ColorTypes: Colorant
+using ColorTypes: Colorant, Gray
 import FFMPEG_jll
 import FileIO
 import ImageIO # The backend FileIO uses to load images. Importing it here means that users needn't install it.
 import VideoIO
 
-export imstream, ImStream, imcamera, CameraStream, framerate
+export imstream, ImStream, imcamera, CameraStream, framerate, frametime
 
 include("pixels.jl")
 include("cache.jl")
