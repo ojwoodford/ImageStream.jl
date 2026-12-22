@@ -44,7 +44,7 @@ function numberedimages(first)
     base, extension = splitext(name)
     m = match(r"^(.*?)([0-9]+)([^0-9]*)$"s, base)
     isnothing(m) && throw(ArgumentError(
-        "no image number found in file name: $first. To open one image, put its path in a vector."))
+        "no image number found in file name: $first. To open just this image, use imstream([$(repr(first))])."))
     prefix, digits, suffix = m
     path(n) = joinpath(dir, string(prefix, lpad(n, length(digits), '0'), suffix, extension))
     paths = String[]

@@ -22,6 +22,7 @@
         @test_throws "no such file" imstream(joinpath(DIR, "plain", "image.png"))
         name = only(writeimages([joinpath(DIR, "plain", "image.png")]))
         @test_throws "no image number" imstream(name)
+        @test_throws "use imstream([$(repr(name))])" imstream(name)
         @test numbers(imstream([name])) == [1]
     end
 
