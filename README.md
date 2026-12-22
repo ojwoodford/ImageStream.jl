@@ -57,7 +57,6 @@ The buttons at the top of this page open the documentation: **stable** for the l
 - reading frames (indexing, reading in turn, and the cache);
 - videos (how frames are found, and what it costs);
 - cameras;
-- coming from MATLAB (how this differs from the MATLAB `imstream` class);
 - the API reference.
 
 ## Licence

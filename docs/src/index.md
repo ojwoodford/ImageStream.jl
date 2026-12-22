@@ -55,5 +55,4 @@ installed automatically.
 - [Reading frames](@ref): indexing, iteration, reading in turn, and the cache.
 - [Videos](@ref): how frames are found, and what it costs.
 - [Live cameras](@ref): live frames.
-- [Coming from MATLAB](@ref): how this differs from the MATLAB `imstream` class.
 - [API reference](@ref): every exported name.

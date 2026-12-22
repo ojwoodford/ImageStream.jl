@@ -29,7 +29,6 @@ makedocs(
             "Videos" => "guide/videos.md",
             "Live cameras" => "guide/cameras.md",
         ],
-        "Coming from MATLAB" => "matlab.md",
         "API reference" => "api.md",
     ],
 )
