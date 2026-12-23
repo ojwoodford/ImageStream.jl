@@ -1,18 +1,17 @@
 const PERIOD = 1 / 50
 
-# A camera with a queue, and its own clock, which starts at another time. Frame k is ready at k periods. Reading a frame
-# takes 0.1 periods.
+# A camera with a queue, and simulated time. Frame k is ready at k periods.
 mutable struct SimulatedCamera
     const queuelength::Int
-    const slowness::Float64 # The fraction by which its clock is slow
     const framerate::Float64
+    const readtime::Float64 # In periods
     now::Float64
     queue::Vector{Int}
     numproduced::Int
     lastread::Int
 end
-SimulatedCamera(; queuelength=100, slowness=0, framerate=1/PERIOD) =
-    SimulatedCamera(queuelength, slowness, framerate, 0.0, Int[], 0, 0)
+SimulatedCamera(; queuelength=1000, framerate=1/PERIOD, readtime=0.1) =
+    SimulatedCamera(queuelength, framerate, readtime, 0.0, Int[], 0, 0)
 
 function wait!(camera::SimulatedCamera, periods)
     camera.now += periods * PERIOD
@@ -24,21 +23,27 @@ function wait!(camera::SimulatedCamera, periods)
 end
 
 Base.isopen(::SimulatedCamera) = true
-function Base.eof(camera::SimulatedCamera)
+function ImageStream.waitforframe(camera::SimulatedCamera)
     while isempty(camera.queue)
         wait!(camera, 0.01)
     end
-    return false
+    return true
 end
 function Base.read(camera::SimulatedCamera)
     camera.lastread = popfirst!(camera.queue)
-    wait!(camera, 0.1)
+    wait!(camera, camera.readtime)
     return fill(RGB{N0f8}(0, 0, 0), 2, 2)
 end
-VideoIO.gettime(camera::SimulatedCamera) = camera.lastread * PERIOD * (1 - camera.slowness) - 1000
+VideoIO.gettime(camera::SimulatedCamera) = camera.lastread * PERIOD
 VideoIO.framerate(camera::SimulatedCamera) = camera.framerate
 VideoIO.out_frame_eltype(::SimulatedCamera) = RGB{N0f8}
-ImageStream.clock(camera::SimulatedCamera) = camera.now
+ImageStream.isframeready(camera::SimulatedCamera) = !isempty(camera.queue)
+
+mutable struct SlowCamera{T}
+    waits::Int
+    const avin::T
+end
+ImageStream.isframeready(camera::SlowCamera) = (camera.waits -= 1) == 0
 
 @testset "Skipping to the newest frame" begin
     # The number of the frame read after each period of work, and of the newest frame that the camera had produced
@@ -55,9 +60,7 @@ ImageStream.clock(camera::SimulatedCamera) = camera.now
     # Reading quickly misses nothing
     @test first.(readafter(fill(0.3, 200))) == 1:200
     @test first.(readafter(fill(0.8, 200))) == 1:200
-    # Even if the camera's clock gets several frames behind
-    @test first.(readafter(fill(0.3, 5000); slowness=1e-3)) == 1:5000
-    # Reading slowly skips frames, but is never more than one behind
+    # Reading slowly skips frames, and always gives the newest that was ready
     for periods in (1.7, 3.2, 10.0)
         frames = readafter([0.3; 0.3; 0.3; fill(periods, 100)])
         @test all(((k, newest),) -> newest - k <= 1, frames)
@@ -66,14 +69,28 @@ ImageStream.clock(camera::SimulatedCamera) = camera.now
     # It recovers from a pause, even if the queue filled up
     frames = readafter([fill(0.3, 10); 50; fill(0.3, 10)]; queuelength=5)
     @test all(((k, newest),) -> newest - k <= 1, frames[12:end])
+    # It gives up on finding the newest if reading a frame takes longer than producing one
+    simulated = SimulatedCamera(; readtime=2.0)
+    read(ImageStream.CameraStream(simulated))
+    @test simulated.lastread == 1 + ImageStream.MAXQUEUED
     # Without skipping, frames are read in turn
     @test first.(readafter(fill(3.2, 20); newest=false)) == 1:20
+
+    simulated = SimulatedCamera()
+    camera = ImageStream.CameraStream(simulated)
+    @test !isready(camera)
+    @test simulated.now == 0 # It didn't wait
+    wait!(simulated, 3.5)
+    @test isready(camera) && isready(camera)
+    read(camera)
+    @test simulated.lastread == 3
+    @test !isready(camera)
 end
 
 # CI machines have no camera, so test a CameraStream on a video file. Only opening the camera itself is untested.
 @testset "Camera" begin
     path = writevideo("camera.avi", `-c:v mpeg4 -q:v 2 -frames:v 5`)
-    opencamera(; keywords...) = ImageStream.CameraStream(VideoIO.openvideo(path); keywords...)
+    opencamera(; keywords...) = ImageStream.CameraStream(VideoIO.openvideo(path); newest=false, keywords...)
 
     camera = opencamera()
     @test eltype(camera) == Matrix{RGB{N0f8}}
@@ -115,9 +132,23 @@ end
     @test_throws BoundsError camera[end-1]
     close(camera)
 
+    # All the frames of a file are ready, so the last is the newest
+    camera = opencamera(; newest=true)
+    @test isready(camera)
+    @test framenumber(read(camera)) == 5
+    @test !isready(camera)
+    @test_throws EOFError read(camera)
+    close(camera)
+    @test !isready(camera)
+
+    # Waiting for a frame that's ready at the third time of asking, and for a camera that stops
+    slow = SlowCamera(3, (; finished=false))
+    @test ImageStream.waitforframe(slow) && slow.waits == 0
+    @test !ImageStream.waitforframe(SlowCamera(3, (; finished=true)))
+
     # Frame 3 is missing
     gap = writevideo("gap.mkv", `-vf "select=not(eq(n\\,2))" -fps_mode passthrough -c:v ffv1 -frames:v 4`)
-    camera = ImageStream.CameraStream(VideoIO.openvideo(gap); cachelength=4)
+    camera = ImageStream.CameraStream(VideoIO.openvideo(gap); cachelength=4, newest=false)
     @test_throws BoundsError frametime(camera, 1)
     @test framenumber.(collect(camera)) == [1, 2, 4, 5]
     @test [frametime(camera, k) for k in 1:4] ≈ [0, 0.04, 0.12, 0.16]
@@ -132,7 +163,9 @@ end
     for rate in (30, 12.5, 60) # The size is kept each time
         options = ImageStream.cameraoptions(rate)
         options["pixel_format"] = "rgb24"
-        ImageStream.withcamera(ImageStream.CameraStream(VideoIO.opencamera(raw, format, options))) do camera
+        reader = VideoIO.opencamera(raw, format, options)
+        @test reader.avin.format_context.flags & VideoIO.libffmpeg.AVFMT_FLAG_NONBLOCK != 0
+        ImageStream.withcamera(ImageStream.CameraStream(reader; newest=false)) do camera
             @test framerate(camera) == rate
             @test framenumber.(collect(camera)) == 1:5
             @test @inferred(frametime(camera, 5)) ≈ 4 / rate

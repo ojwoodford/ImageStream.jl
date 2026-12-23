@@ -4,7 +4,8 @@
 An iterator over the live frames from a camera, each a `Matrix{P}`. Create one with [`imcamera`](@ref).
 
 `read(camera)` returns the newest frame that hasn't been read, waiting for one if necessary. `for frame in camera` reads
-frames until the loop is left or the camera stops.
+frames until the loop is left or the camera stops. `isready(camera)` is `true` if there's a new frame, so that `read`
+won't wait.
 
 Frames are numbered from 1 in the order that they're read. The most recent are cached, so `camera[end]` is the last
 frame read, `camera[end-1]` the one before, and `camera[k]` frame `k`. It's a `BoundsError` if the frame is no longer in
@@ -25,13 +26,12 @@ mutable struct CameraStream{P,R}
     const times::Vector{Float64}   # The time of each frame in the cache, in seconds from an arbitrary start
     firsttime::Float64
     numread::Int
-    delay::Float64                 # See isnewest!
 end
 
 function CameraStream(reader::R; cachelength=1, pixeltype=nothing, framerate=30.0, newest=true) where {R}
     P = isnothing(pixeltype) ? VideoIO.out_frame_eltype(reader) : pixeltype
     return CameraStream{P,R}(reader, camerarate(reader, framerate), newest, Vector{Matrix{P}}(undef, cachelength),
-                             zeros(cachelength), 0.0, 0, Inf)
+                             zeros(cachelength), 0.0, 0)
 end
 
 # The camera can choose a rate near to the one requested. But FFmpeg isn't told the rate on a Mac, where cameras only
@@ -108,6 +108,7 @@ function cameraoptions(framerate)
     VideoIO.init_camera_settings()
     options = VideoIO.AVDict(VideoIO.DEFAULT_CAMERA_OPTIONS)
     options["framerate"] = framerate
+    options["fflags"] = "+4" # AVFMT_FLAG_NONBLOCK, which has no name here. See waitforframe.
     return options
 end
 
@@ -120,7 +121,7 @@ function Base.close(camera::CameraStream)
     close(camera.reader)
     return nothing
 end
-Base.eof(camera::CameraStream) = eof(camera.reader)
+Base.eof(camera::CameraStream) = !(isopen(camera) && waitforframe(camera.reader))
 
 function Base.read(camera::CameraStream)
     checkopen(camera) # VideoIO never returns from reading a closed video
@@ -129,17 +130,35 @@ function Base.read(camera::CameraStream)
     return frame
 end
 
+# Linux and Windows keep frames in a queue, of up to this many
+const MAXQUEUED = 256
+
 # The next frame, or nothing if the camera has stopped
 function nextframe!(camera::CameraStream{P}) where {P}
-    while true
-        start = clock(camera.reader)
-        eof(camera.reader) && return nothing # This waits for a frame
-        frame = read(camera.reader)
-        time = VideoIO.gettime(camera.reader)
-        camera.newest && !isnewest!(camera, time, start) && continue
-        return addframe!(camera, topixels(P, frame)::Matrix{P}, time)
+    waitforframe(camera.reader) || return nothing
+    frame = read(camera.reader)
+    if camera.newest
+        # The limit is in case reading a frame takes longer than the camera takes to produce one
+        for _ in 1:MAXQUEUED
+            isready(camera) || break
+            frame = read(camera.reader)
+        end
     end
+    return addframe!(camera, topixels(P, frame)::Matrix{P}, VideoIO.gettime(camera.reader))
 end
+
+Base.isready(camera::CameraStream) = isopen(camera) && isframeready(camera.reader)
+
+# Return false if the camera stops first. VideoIO's read can wait too, but gives an obscure error if the camera stops.
+function waitforframe(reader)
+    while !isframeready(reader)
+        reader.avin.finished && return false
+        sleep(0.001) # Other tasks can run
+    end
+    return true
+end
+
+isframeready(reader) = VideoIO.frame_is_queued(reader) || VideoIO.pump(reader.avin) != -1
 
 function addframe!(camera, frame, time)
     camera.numread += 1
@@ -148,25 +167,6 @@ function addframe!(camera, frame, time)
     camera.times[slot] = time
     camera.numread == 1 && (camera.firsttime = time)
     return frame
-end
-
-clock(reader) = time_ns() / 1e9
-
-# Whether a frame just read, from the given start, is the newest that the camera has produced. Linux and Windows keep
-# frames in a queue, but don't say if there are more. A frame's age does: there's a newer one if it's older than the
-# time between frames. The camera's clock can be different, so age is relative to the shortest delay between a frame's
-# time and receiving it.
-function isnewest!(camera, time, start)
-    period = 1 / camera.framerate
-    now = clock(camera.reader)
-    delay = now - time
-    if now - start > period / 2 # Reading had to wait, so the queue was empty
-        # Let the shortest delay increase slowly, in case the camera's clock is slower
-        camera.delay = min(delay, camera.delay + period / 100)
-        return true
-    end
-    camera.delay = min(delay, camera.delay)
-    return delay - camera.delay < 1.5period # Frames can be a little late
 end
 
 Base.lastindex(camera::CameraStream) = camera.numread

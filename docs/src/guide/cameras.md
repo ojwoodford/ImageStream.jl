@@ -40,6 +40,15 @@ so older and future frames are a `BoundsError`.
 `read` waits for the camera to produce a frame, if there isn't a new one already. If frames are read more slowly than
 the camera produces them, `read` skips to the newest, so that frames are never far behind. This isn't an error.
 
+To avoid waiting, check `isready(camera)` first, which is `true` if there's a new frame:
+
+```julia
+while tracking
+    isready(camera) && update!(tracker, read(camera))
+    draw(tracker)
+end
+```
+
 To get the frames in between too, use `newest=false`. Then `read` gives the oldest frame that the system has kept. Linux
 and Windows keep frames in a queue, and lose new frames once it's full. macOS only keeps the newest frame, so `newest`
 makes no difference.
