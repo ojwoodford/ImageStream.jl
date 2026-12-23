@@ -7,7 +7,8 @@ A video or image sequence, as a read-only vector of frames with pixels of type `
 Frames are loaded when they're indexed, so `ims[k]`, `length(ims)`, `for frame in ims`, `view(ims, 10:20)`,
 `eachindex(ims)` and other functions of vectors work without loading the whole stream. `size(ims)` is the number of
 frames. For the height and width, use `size(ims[1])`, which is quick as the first frame is loaded when the stream is
-opened. The images of a sequence can differ in size. The most recently used frames are cached. A frame returned by a stream may also be in its cache, so `copy` a frame before modifying it.
+opened. The images of a sequence can differ in size. The most recently used frames are cached. A frame returned by a
+stream may also be in its cache, so `copy` a frame before modifying it.
 
 A stream also has a position, for reading the frames in turn:
 
@@ -18,8 +19,8 @@ A stream also has a position, for reading the frames in turn:
 
 Indexing and iteration neither use nor change the position.
 
-`close(ims)` closes the file and frees the cache. After this, `isopen(ims)` is `false` and frames can't be read. A stream can be used
-from several threads, but only one at a time loads a frame.
+`close(ims)` closes the file and frees the cache. After this, `isopen(ims)` is `false` and frames can't be read.
+A stream can be used from several threads, but only one at a time loads a frame.
 """
 mutable struct ImStream{P,S} <: AbstractVector{Matrix{P}}
     const source::S
@@ -117,14 +118,18 @@ end
 
 function openstream(source, name, cachelength, pixeltype, framerate)
     try
-        rate = Float64(@something framerate defaultframerate(source))
-        0 < rate < Inf || throw(ArgumentError("framerate must be positive and finite, but is $rate"))
+        rate = checkframerate(@something framerate defaultframerate(source))
         times = isnothing(framerate) ? frametimes(source) : Float64[]
         return ImStream(source, String(name), rate, times, cachelength, pixeltype)
     catch
         close(source)
         rethrow()
     end
+end
+
+function checkframerate(framerate)
+    0 < framerate < Inf || throw(ArgumentError("framerate must be positive and finite, but is $framerate"))
+    return Float64(framerate)
 end
 
 defaultframerate(::ImageSequence) = 30
