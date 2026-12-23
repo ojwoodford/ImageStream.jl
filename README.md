@@ -59,6 +59,10 @@ The buttons at the top of this page open the documentation: **stable** for the l
 - cameras;
 - the API reference.
 
+## Use of AI
+
+Much of this package's code and documentation was written with Claude Code, and reviewed by the maintainer.
+
 ## Licence
 
 MIT; see [LICENSE](LICENSE).
