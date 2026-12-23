@@ -16,7 +16,7 @@ end
 This closes the camera at the end. You can also call `read(camera)` for a frame at a time, and `close(camera)`.
 
 [`examples/showcamera.jl`](https://github.com/ojwoodford/ImageStream.jl/blob/main/examples/showcamera.jl) shows the live
-frames in a window, using GLMakie.
+frames in a window, using MiniFB.
 
 A camera has no length, as it's live. Code that only iterates over frames, or only calls `read` and `eof`, works on both
 types of stream.
