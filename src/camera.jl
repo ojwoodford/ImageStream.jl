@@ -47,7 +47,7 @@ end
 
 Open a camera as a [`CameraStream`](@ref), an iterator over its live frames.
 
-`device` is the name of the camera, as listed by `VideoIO.get_camera_devices`. By default, it's the first camera. With a
+`device` is the name of the camera, as listed in `VideoIO.CAMERA_DEVICES`. By default, it's the first camera. With a
 function `f` as the first argument, call `f` on the stream, close the stream and return the result.
 
 # Keywords
@@ -62,7 +62,7 @@ function `f` as the first argument, call `f` on the stream, close the stream and
 # Examples
 
 ```julia
-imcamera(; framerate=60) do camera
+imcamera() do camera
     for frame in camera
         track!(tracker, frame) || break
     end
@@ -158,6 +158,8 @@ function waitforframe(reader)
     return true
 end
 
+# On a Mac, FFmpeg 9.1 waits for a frame here, even in non-blocking mode. So isready would always be true, and read
+# would never find the newest frame. It also lists cameras by names that it can't open. So Project.toml excludes it.
 isframeready(reader) = VideoIO.frame_is_queued(reader) || VideoIO.pump(reader.avin) != -1
 
 function addframe!(camera, frame, time)

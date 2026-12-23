@@ -13,7 +13,7 @@ VideoIO = "d6d074c3-1acf-5d4c-9a43-ef38773959a2"
 [compat]
 Aqua = "0.8"
 Colors = "0.12, 0.13"
-FFMPEG_jll = "8, 9"
+FFMPEG_jll = "8.1, ~9.0"
 FileIO = "1.16"
 FixedPointNumbers = "0.8"
 ImageIO = "0.6.3"

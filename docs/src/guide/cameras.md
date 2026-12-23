@@ -72,19 +72,22 @@ end
 
 ## Choosing the camera and its settings
 
-`imcamera()` opens the first camera. To use another, give its name, as listed by VideoIO.jl:
+`imcamera()` opens the first camera. To use another, give its name, such as `imcamera("FaceTime HD Camera")`. To list
+the names, install VideoIO.jl and use:
 
 ```julia
 import VideoIO
-VideoIO.get_camera_devices()
+VideoIO.init_camera_devices()
+VideoIO.CAMERA_DEVICES
 ```
 
 `framerate` is the number of frames per second to ask the camera for, which is 30 by default. Cameras have only some
-rates. If you ask for another, it's an error on a Mac, but other systems can choose a rate near it. `framerate(camera)`
-is the rate chosen.
+rates. If you ask for another, Linux and Windows can choose a rate near it. On a Mac it's an error, and FFmpeg
+only accepts the highest rate of each of the camera's modes, which is often just 30. `framerate(camera)` is the rate
+chosen.
 
 ```julia
-camera = imcamera(; framerate=60)
+camera = imcamera(; framerate=60) # If the camera has this rate
 ```
 
 The rates can depend on the resolution, which is set through VideoIO.jl before opening the camera:
@@ -95,3 +98,5 @@ VideoIO.DEFAULT_CAMERA_OPTIONS["video_size"] = "640x480"
 
 !!! note "Permission"
     On a Mac, the system asks for permission to use the camera for the app that Julia runs in, such as Terminal.
+    Until you allow it, opening the camera waits without an error. If there's no request, or you've refused one, see
+    System Settings > Privacy & Security > Camera.
