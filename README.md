@@ -13,7 +13,7 @@ One interface to streams of images in Julia, whether they come from a video file
 
 ```julia
 using Pkg
-Pkg.add(url="https://github.com/ojwoodford/ImageStream.jl")
+Pkg.add("ImageStream")
 ```
 
 ## Example
@@ -23,7 +23,7 @@ using ImageStream
 
 ims = imstream("video.mp4")       # A video,
 ims = imstream("input.000.png")   # numbered images, starting with this one,
-ims = imstream("images/*.jpg")    # all the files that match,
+ims = imstream("images/*.jpg")    # all the images that match,
 ims = imstream("images")          # or all the images in a directory
 
 length(ims)                       # The number of frames
@@ -51,14 +51,13 @@ Indexing a video gives exactly the frame asked for, even if its frames are uneve
 
 ## Documentation
 
-The [documentation](https://ojwoodford.github.io/ImageStream.jl/dev/) covers:
+The buttons at the top of this page open the documentation: **stable** for the latest release, and **dev** for the `main` branch. It covers:
 
-- [opening a stream](https://ojwoodford.github.io/ImageStream.jl/dev/guide/opening/) (the sources, and pixel types);
-- [reading frames](https://ojwoodford.github.io/ImageStream.jl/dev/guide/reading/) (indexing, reading in turn, and the cache);
-- [videos](https://ojwoodford.github.io/ImageStream.jl/dev/guide/videos/) (how frames are found, and what it costs);
-- [cameras](https://ojwoodford.github.io/ImageStream.jl/dev/guide/cameras/);
-- [coming from MATLAB](https://ojwoodford.github.io/ImageStream.jl/dev/matlab/) (how this differs from the MATLAB `imstream` class);
-- the [API reference](https://ojwoodford.github.io/ImageStream.jl/dev/api/).
+- opening a stream (the sources, and pixel types);
+- reading frames (indexing, reading in turn, and the cache);
+- videos (how frames are found, and what it costs);
+- cameras;
+- the API reference.
 
 ## Licence
 

@@ -1,6 +1,6 @@
 using Documenter
 using ImageStream
-using ColorTypes, FileIO, FixedPointNumbers
+using Colors, FileIO, FixedPointNumbers
 import VideoIO
 
 # The examples read these files: a video, and the same frames as numbered images, of a bright square moving right
@@ -19,6 +19,7 @@ makedocs(
     workdir = MEDIA,
     format = Documenter.HTML(
         prettyurls = get(ENV, "CI", nothing) == "true",
+        edit_link = "main",
     ),
     pages = [
         "Home" => "index.md",
@@ -28,7 +29,6 @@ makedocs(
             "Videos" => "guide/videos.md",
             "Live cameras" => "guide/cameras.md",
         ],
-        "Coming from MATLAB" => "matlab.md",
         "API reference" => "api.md",
     ],
 )

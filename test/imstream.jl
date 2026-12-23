@@ -63,7 +63,9 @@
         @test !isopen(ims)
         @test_throws "closed" ims[6]
         @test_throws "closed" ims[12] # Even though it's in the cache
-        @test_throws "closed" read(seekstart(ims))
+        @test_throws "closed" read(ims)
+        @test_throws "closed" seek(ims, 1)
+        @test !any(k -> isassigned(ims.cache.frames, k), 1:3) # The frames are freed
         @test length(ims) == 12
         @test endswith(repr(ims), ", closed)")
         close(ims) # Again has no effect
@@ -72,11 +74,15 @@
     @testset "Keywords" begin
         @test framerate(imstream(images)) === 30.0
         @test framerate(imstream(images; framerate=12)) === 12.0
+        @test frametime(imstream(images; framerate=12), 7) === 0.5
+        @test_throws BoundsError frametime(imstream(images), 13)
         @test imstream(framerate, video; framerate=12) === 12.0
         for path in (images, video)
             @test imstream(eltype, path; pixeltype=Gray{Float32}) == Matrix{Gray{Float32}}
             @test imstream(ims -> framenumber.(ims), path; pixeltype=Gray{N0f8}) == 1:12
             @test_throws ArgumentError imstream(path; cachelength=0)
+            @test_throws "framerate must be" imstream(path; framerate=-5)
+            @test_throws "framerate must be" imstream(path; framerate=NaN)
         end
         @test framenumber.(imstream([images]; pixeltype=Gray{N0f8}, cachelength=2, framerate=1)) == [1]
     end

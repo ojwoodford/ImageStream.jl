@@ -1,4 +1,4 @@
-using Aqua, ColorTypes, FFMPEG_jll, FileIO, FixedPointNumbers, ImageStream, Test
+using Aqua, Colors, FFMPEG_jll, FileIO, FixedPointNumbers, ImageStream, Test
 import VideoIO
 
 include("setup.jl")

@@ -30,11 +30,9 @@ imstream("input.000.png")
 
 ## Installation
 
-ImageStream.jl isn't in Julia's General registry yet, so install it from its repository:
-
 ```julia
 using Pkg
-Pkg.add(url="https://github.com/ojwoodford/ImageStream.jl")
+Pkg.add("ImageStream")
 ```
 
 Videos are read with [VideoIO.jl](https://github.com/JuliaIO/VideoIO.jl), which uses FFmpeg, and images with
@@ -57,5 +55,4 @@ installed automatically.
 - [Reading frames](@ref): indexing, iteration, reading in turn, and the cache.
 - [Videos](@ref): how frames are found, and what it costs.
 - [Live cameras](@ref): live frames.
-- [Coming from MATLAB](@ref): how this differs from the MATLAB `imstream` class.
 - [API reference](@ref): every exported name.

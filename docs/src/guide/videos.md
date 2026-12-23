@@ -32,7 +32,13 @@ Most videos store luma and chroma with a limited range of levels. Frames are con
 the range and colour matrix that the file says it has. As FFmpeg does, this assumes a limited range and the BT.601
 matrix if the file doesn't say.
 
-## Frame rate
+## Rotation
+
+Phones often store a video as it comes from the sensor, with a note of how to rotate it for display. Frames are rotated
+by this, to the nearest quarter turn, so a portrait video gives portrait frames. If a video is marked as mirrored, it
+isn't corrected.
+
+## Frame rate and times
 
 [`framerate`](@ref) gives the video's nominal rate, in frames per second. For image sequences, it's 30 unless you set
 it.
@@ -40,4 +46,12 @@ it.
 ```@example videos
 using ImageStream
 framerate(imstream("video.mp4")), framerate(imstream("input.000.png"; framerate=25))
+```
+
+[`frametime`](@ref) gives the time of a frame, in seconds after the first. This comes from the file, so use it instead
+of the frame rate if the frames might not be evenly spaced:
+
+```@example videos
+ims = imstream("video.mp4")
+frametime(ims, 11) - frametime(ims, 10)
 ```

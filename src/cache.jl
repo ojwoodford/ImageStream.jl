@@ -24,3 +24,12 @@ function getframe!(load, cache::FrameCache, k::Int)
     cache.lastused[slot] = (cache.counter[] += 1)
     return cache.frames[slot]
 end
+
+# Release the frames
+function Base.empty!(cache::FrameCache)
+    fill!(cache.indices, 0)
+    fill!(cache.lastused, 0)
+    len = length(cache.frames)
+    resize!(empty!(cache.frames), len)
+    return cache
+end

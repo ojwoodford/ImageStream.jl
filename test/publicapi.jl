@@ -5,6 +5,7 @@ const PUBLIC_API = sort([
     :ImStream,
     :ImageStream,
     :framerate,
+    :frametime,
     :imcamera,
     :imstream,
 ])

@@ -18,8 +18,12 @@
         ims = cd(() -> imstream(basename(names[1])), dirname(names[1]))
         @test numbers(ims) == 1:5
 
-        @test_throws "no images found" imstream(joinpath(DIR, "plain", "im.5.png"))
-        @test_throws "no image number" imstream(joinpath(DIR, "plain", "image.png"))
+        @test_throws "no such file" imstream(joinpath(DIR, "plain", "im.5.png"))
+        @test_throws "no such file" imstream(joinpath(DIR, "plain", "image.png"))
+        name = only(writeimages([joinpath(DIR, "plain", "image.png")]))
+        @test_throws "no image number" imstream(name)
+        @test_throws "use imstream([$(repr(name))])" imstream(name)
+        @test numbers(imstream([name])) == [1]
     end
 
     @testset "Wildcards, directories and lists" begin
@@ -29,6 +33,7 @@
         mkdir(joinpath(dir, "a0.png")) # A directory isn't an image, whatever its name
         @test numbers(imstream(dir)) == 1:11 # Sorted by number: a2 is before a10
         @test numbers(imstream(joinpath(dir, "*.png"))) == 1:11
+        @test numbers(imstream(joinpath(dir, "*"))) == 1:11 # Leaves out files that aren't images
         @test numbers(imstream(joinpath(dir, "a1*.png"))) == [1, 10, 11]
         @test isempty(ImageStream.matchingfiles(contains(r"^a.png$"), dir))
         @test_throws "no images found" imstream(joinpath(dir, "a.*")) # The dot is only a dot
@@ -67,6 +72,17 @@
         gif = joinpath(DIR, "gif", "1.gif")
         ffmpeg(`-i $png $GIF_OPTIONS $gif`)
         @test framenumber(only(imstream([gif]))) == 1
+        @test framenumber(only(imstream(joinpath(DIR, "gif", "*.gif")))) == 1
+    end
+
+    @testset "Black and white images" begin
+        path = joinpath(DIR, "binary", "1.pbm")
+        mkpath(dirname(path))
+        pixels = [isodd(x * y) for y in 1:HEIGHT, x in 1:WIDTH]
+        save(path, pixels)
+        frame = only(imstream(path))
+        @test frame isa Matrix{<:Gray}
+        @test frame == Gray.(pixels) || frame == Gray.(.!pixels)
     end
 
     @testset "Pixel types" begin
