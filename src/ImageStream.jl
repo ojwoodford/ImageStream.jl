@@ -16,6 +16,7 @@ export imstream, ImStream, imcamera, CameraStream, framerate, frametime
 
 include("pixels.jl")
 include("cache.jl")
+include("orientation.jl")
 include("imagesequence.jl")
 include("video.jl")
 include("imstream.jl")

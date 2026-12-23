@@ -10,6 +10,7 @@ include("setup.jl")
         global DIR = dir
         include("cache.jl")
         include("imagesequence.jl")
+        include("orientation.jl")
         include("video.jl")
         include("imstream.jl")
         include("camera.jl")
