@@ -62,7 +62,7 @@ function `f` as the first argument, call `f` on the stream, close the stream and
 # Examples
 
 ```julia
-imcamera(; framerate=60) do camera
+imcamera() do camera
     for frame in camera
         track!(tracker, frame) || break
     end
@@ -158,6 +158,8 @@ function waitforframe(reader)
     return true
 end
 
+# On a Mac, FFmpeg 9.1 waits for a frame here, even in non-blocking mode. So isready would always be true, and read
+# would never find the newest frame. It also lists cameras by names that it can't open. So Project.toml excludes it.
 isframeready(reader) = VideoIO.frame_is_queued(reader) || VideoIO.pump(reader.avin) != -1
 
 function addframe!(camera, frame, time)
