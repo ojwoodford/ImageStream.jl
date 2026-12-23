@@ -35,6 +35,29 @@ Frames are numbered from 1 in the order that they're read, so `lastindex(camera)
 `camera[k]` is frame `k`, if it's still in the cache. Unlike with an [`ImStream`](@ref), indexing never reads a frame,
 so older and future frames are a `BoundsError`.
 
+## Missed frames
+
+Reading a frame waits for the camera to produce one, if there isn't one already. If frames are read more slowly than the
+camera produces them, some are lost. This isn't an error, and which are lost depends on the system:
+
+- **macOS** keeps only the newest frame, so `read` gives a recent frame.
+- **Linux** and **Windows** keep frames in a queue. `read` gives the oldest, so frames get later and later until the
+  queue is full, and then new frames are lost.
+
+Lost frames aren't numbered, so consecutive frames can be further apart than usual. [`frametime`](@ref) gives the time
+of a frame in the cache, in seconds after the first frame read, which shows any gaps:
+
+```julia
+imcamera(; cachelength=2) do camera
+    for frame in camera
+        k = lastindex(camera)
+        k == 1 && continue
+        seconds = frametime(camera, k) - frametime(camera, k - 1)
+        seconds > 1.5 / framerate(camera) && @warn "Missed frames" seconds
+    end
+end
+```
+
 ## Choosing the camera and its settings
 
 `imcamera()` opens the first camera. To use another, give its name, as listed by VideoIO.jl:

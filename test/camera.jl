@@ -42,6 +42,16 @@
     @test_throws BoundsError camera[end-1]
     close(camera)
 
+    # Frame 3 is missing
+    gap = writevideo("gap.mkv", `-vf "select=not(eq(n\\,2))" -fps_mode passthrough -c:v ffv1 -frames:v 4`)
+    camera = ImageStream.CameraStream(VideoIO.openvideo(gap); cachelength=4)
+    @test_throws BoundsError frametime(camera, 1)
+    @test framenumber.(collect(camera)) == [1, 2, 4, 5]
+    @test [frametime(camera, k) for k in 1:4] ≈ [0, 0.04, 0.12, 0.16]
+    @test_throws BoundsError frametime(camera, 5)
+    close(camera)
+    @test_throws "closed" frametime(camera, 4)
+
     # FFmpeg reads raw video with the same options as a camera
     raw = writevideo("camera.yuv", `-f rawvideo -pix_fmt rgb24 -frames:v 5`)
     format = VideoIO.libffmpeg.av_find_input_format("rawvideo")
@@ -52,6 +62,7 @@
         ImageStream.withcamera(ImageStream.CameraStream(VideoIO.opencamera(raw, format, options))) do camera
             @test framerate(camera) == rate
             @test framenumber.(collect(camera)) == 1:5
+            @test @inferred(frametime(camera, 5)) ≈ 4 / rate
         end
     end
     empty!(VideoIO.DEFAULT_CAMERA_OPTIONS)

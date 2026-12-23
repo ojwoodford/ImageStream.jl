@@ -10,17 +10,22 @@ longer in the cache, or hasn't been read yet: indexing never reads from the came
 of frames read, and `firstindex(camera)` is the oldest in the cache. Unlike an [`ImStream`](@ref), a camera has no
 length. `copy` a frame before modifying it, as it's also in the cache.
 
+Frames that the camera or system drops, such as when frames aren't read quickly enough, aren't numbered.
+[`frametime`](@ref) shows where there are gaps.
+
 `close(camera)` releases the camera and frees the cache. After this, `isopen(camera)` is `false`.
 """
 mutable struct CameraStream{P,R<:VideoIO.VideoReader}
     const reader::R
     const cache::Vector{Matrix{P}} # Frame k is at mod1(k, length(cache))
+    const times::Vector{Float64}   # The time of each frame in the cache, in seconds from an arbitrary start
+    firsttime::Float64
     numread::Int
 end
 
 function CameraStream(reader::R; cachelength=1, pixeltype=nothing) where {R<:VideoIO.VideoReader}
     P = isnothing(pixeltype) ? VideoIO.out_frame_eltype(reader) : pixeltype
-    return CameraStream{P,R}(reader, Vector{Matrix{P}}(undef, cachelength), 0)
+    return CameraStream{P,R}(reader, Vector{Matrix{P}}(undef, cachelength), zeros(cachelength), 0.0, 0)
 end
 
 """
@@ -106,17 +111,23 @@ function Base.read(camera::CameraStream{P}) where {P}
     checkopen(camera) # VideoIO never returns from reading a closed video
     frame = topixels(P, read(camera.reader))::Matrix{P}
     camera.numread += 1
-    camera.cache[mod1(camera.numread, length(camera.cache))] = frame
+    slot = mod1(camera.numread, length(camera.cache))
+    camera.cache[slot] = frame
+    camera.times[slot] = VideoIO.gettime(camera.reader)
+    camera.numread == 1 && (camera.firsttime = camera.times[slot])
     return frame
 end
 
 Base.lastindex(camera::CameraStream) = camera.numread
 Base.firstindex(camera::CameraStream) = max(1, camera.numread - length(camera.cache) + 1)
 
-function Base.getindex(camera::CameraStream, k::Integer)
+Base.getindex(camera::CameraStream, k::Integer) = camera.cache[cacheslot(camera, k)]
+frametime(camera::CameraStream, k::Integer) = camera.times[cacheslot(camera, k)] - camera.firsttime
+
+function cacheslot(camera, k)
     checkopen(camera)
     firstindex(camera) <= k <= lastindex(camera) || throw(BoundsError(camera, k))
-    return camera.cache[mod1(k, length(camera.cache))]
+    return mod1(k, length(camera.cache))
 end
 
 Base.IteratorSize(::Type{<:CameraStream}) = Base.SizeUnknown()

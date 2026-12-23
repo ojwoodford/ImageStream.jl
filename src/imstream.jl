@@ -145,13 +145,16 @@ For a video, this is the nominal rate that the file gives. The frames of some vi
 framerate(ims::ImStream) = ims.framerate
 
 """
-    frametime(ims, k)
+    frametime(stream, k)
 
-The time of frame `k` of an [`ImStream`](@ref), in seconds after the first frame, without loading the frame.
+The time of frame `k` of an [`ImStream`](@ref) or [`CameraStream`](@ref), in seconds after the first frame, without
+loading the frame.
 
 For a video, this is the time in the file, which is right even if frames aren't evenly spaced. For images, or if the
 stream was opened with the keyword `framerate`, or if the video doesn't store usable times, it's
 `(k - 1) / framerate(ims)`.
+
+For a camera, this is the time that the system gave the frame, which must still be in the cache.
 """
 function frametime(ims::ImStream, k::Integer)
     checkbounds(ims, k)
