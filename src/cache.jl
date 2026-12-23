@@ -8,9 +8,11 @@ struct FrameCache{F}
 end
 
 function FrameCache{F}(len::Integer) where {F}
-    len >= 1 || throw(ArgumentError("cachelength must be at least 1, but is $len"))
+    checkcachelength(len)
     return FrameCache{F}(zeros(Int, len), zeros(Int, len), Vector{F}(undef, len), Ref(0))
 end
+
+checkcachelength(len) = len >= 1 || throw(ArgumentError("cachelength must be at least 1, but is $len"))
 
 # Return frame k, calling load() for it if it isn't in the cache
 function getframe!(load, cache::FrameCache, k::Int)

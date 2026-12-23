@@ -1,0 +1,9 @@
+[deps]
+ImageStream = "ee0869f7-6b36-4356-8729-c2e7bae46043"
+MiniFB = "cc649173-1898-4bb8-8a16-ca5f88bd87d9"
+
+[sources]
+ImageStream = {path = ".."}
+
+[compat]
+MiniFB = "0.1"
