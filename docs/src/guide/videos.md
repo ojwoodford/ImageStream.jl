@@ -32,7 +32,7 @@ Most videos store luma and chroma with a limited range of levels. Frames are con
 the range and colour matrix that the file says it has. As FFmpeg does, this assumes a limited range and the BT.601
 matrix if the file doesn't say.
 
-## Rotation
+## Rotation of videos
 
 Phones often store a video as it comes from the sensor, with a note of how to rotate it for display. Frames are rotated
 by this, to the nearest quarter turn, so a portrait video gives portrait frames. If a video is marked as mirrored, it

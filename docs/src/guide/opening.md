@@ -54,6 +54,13 @@ If a sequence has images of different types, such as some in colour and some in 
 from the first is an error unless you give a `pixeltype`. This is so that colour or transparency isn't lost without you
 knowing.
 
+## Rotation
+
+Phones and cameras often store a photo as it comes from the sensor, with a tag that says how to rotate or mirror it for
+display. This is applied to JPEG, PNG, TIFF and WebP images, so that a portrait photo gives a portrait frame. Other
+packages may not do this: `FileIO.load` gives the image as it's stored. Videos are [rotated](@ref "Rotation of videos")
+too.
+
 ## Closing
 
 Close a stream when you've finished with it, to close its file. The function form does this for you, even if there's an

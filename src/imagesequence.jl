@@ -67,7 +67,7 @@ tocolors(image::AbstractArray) = Gray.(image)
 function readframe!(images::ImageSequence, k::Int)
     path = images.paths[k]
     # ImageIO can't load these, but FFmpeg can
-    fileextension(path) in ("bmp", "gif") || return tocolors(FileIO.load(path))
+    fileextension(path) in ("bmp", "gif") || return orient(tocolors(FileIO.load(path)), readorientation(path))
     reader = openreader(path)
     try
         return read(reader)

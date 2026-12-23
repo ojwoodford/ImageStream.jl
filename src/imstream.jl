@@ -62,6 +62,8 @@ Open a video or a sequence of images as an [`ImStream`](@ref), a vector of frame
 A vector of `paths` to images gives those images, in that order. Files found with a wildcard or in a directory are
 sorted by name, with numbers in the names sorted by value: `im2.png` comes before `im10.png`.
 
+Frames are rotated as the file says they should be for display.
+
 With a function `f` as the first argument, call `f` on the stream, close the stream and return the result.
 
 # Keywords
