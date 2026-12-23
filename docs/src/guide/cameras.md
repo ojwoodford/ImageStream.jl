@@ -72,11 +72,13 @@ end
 
 ## Choosing the camera and its settings
 
-`imcamera()` opens the first camera. To use another, give its name, as listed by VideoIO.jl:
+`imcamera()` opens the first camera. To use another, give its name, such as `imcamera("FaceTime HD Camera")`. To list
+the names, install VideoIO.jl and use:
 
 ```julia
 import VideoIO
-VideoIO.get_camera_devices()
+VideoIO.init_camera_devices()
+VideoIO.CAMERA_DEVICES
 ```
 
 `framerate` is the number of frames per second to ask the camera for, which is 30 by default. Cameras have only some

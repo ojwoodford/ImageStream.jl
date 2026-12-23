@@ -47,7 +47,7 @@ end
 
 Open a camera as a [`CameraStream`](@ref), an iterator over its live frames.
 
-`device` is the name of the camera, as listed by `VideoIO.get_camera_devices`. By default, it's the first camera. With a
+`device` is the name of the camera, as listed in `VideoIO.CAMERA_DEVICES`. By default, it's the first camera. With a
 function `f` as the first argument, call `f` on the stream, close the stream and return the result.
 
 # Keywords
