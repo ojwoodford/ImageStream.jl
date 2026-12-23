@@ -37,14 +37,14 @@ so older and future frames are a `BoundsError`.
 
 ## Missed frames
 
-Reading a frame waits for the camera to produce one, if there isn't one already. If frames are read more slowly than the
-camera produces them, some are lost. This isn't an error, and which are lost depends on the system:
+`read` waits for the camera to produce a frame, if there isn't a new one already. If frames are read more slowly than
+the camera produces them, `read` skips to the newest, so that frames are never far behind. This isn't an error.
 
-- **macOS** keeps only the newest frame, so `read` gives a recent frame.
-- **Linux** and **Windows** keep frames in a queue. `read` gives the oldest, so frames get later and later until the
-  queue is full, and then new frames are lost.
+To get the frames in between too, use `newest=false`. Then `read` gives the oldest frame that the system has kept. Linux
+and Windows keep frames in a queue, and lose new frames once it's full. macOS only keeps the newest frame, so `newest`
+makes no difference.
 
-Lost frames aren't numbered, so consecutive frames can be further apart than usual. [`frametime`](@ref) gives the time
+Missed frames aren't numbered, so consecutive frames can be further apart than usual. [`frametime`](@ref) gives the time
 of a frame in the cache, in seconds after the first frame read, which shows any gaps:
 
 ```julia
@@ -68,7 +68,8 @@ VideoIO.get_camera_devices()
 ```
 
 `framerate` is the number of frames per second to ask the camera for, which is 30 by default. Cameras have only some
-rates, and it's an error to ask for another. `framerate(camera)` is the rate that the camera reports.
+rates. If you ask for another, it's an error on a Mac, but other systems can choose a rate near it. `framerate(camera)`
+is the rate chosen.
 
 ```julia
 camera = imcamera(; framerate=60)
